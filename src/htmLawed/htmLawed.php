@@ -193,6 +193,19 @@ function htmLawed($t, $C=1, $S=array())
     $t = strtr($t, $x);
   }
 
+  // Hide style element content, which is raw text, so it is not entity-encoded.
+  // Content ends at the first `</style`, so it can't contain a closing tag.
+
+  if (isset($C['elements']['style'])) {
+    $t =
+      preg_replace_callback(
+        '`(<style\b[^>]*>)(.*?)(?=</style)`si',
+        function ($m) {
+          return $m[1]. "\x06". str_replace(array('&', '<', '>'), array("\x03", "\x04", "\x05"), $m[2]). "\x06";
+        },
+        $t);
+  }
+
   // Handle CDATA, comments, and entities.
 
   if ($C['cdata'] || $C['comment']) {
@@ -215,6 +228,22 @@ function htmLawed($t, $C=1, $S=array())
 
   $t = preg_replace_callback('`<(?:(?:\s|$)|(?:[^>]*(?:>|$)))|>`m', 'hl_tag', $t);
   $t = $C['balance'] ? hl_balance($t, $C['keep_bad'], $C['parent']) : $t;
+
+  // Restore hidden style content. It stays raw text only if its style element survived filtering.
+
+  if (isset($C['elements']['style'])) {
+    $t =
+      preg_replace_callback(
+        '`(<style\b[^>]*>)?\x06([^\x06]*)\x06(</style>)?`',
+        function ($m) {
+          $isStyle = !empty($m[1]) && !empty($m[3]);
+          return
+            $m[1]
+            . str_replace(array("\x03", "\x04", "\x05"), $isStyle ? array('&', '<', '>') : array('&amp;', '&lt;', '&gt;'), $m[2])
+            . (isset($m[3]) ? $m[3] : '');
+        },
+        $t);
+  }
   $t = (($C['cdata'] || $C['comment']) && strpos($t, "\x01") !== false)
        ? str_replace(array("\x01", "\x02", "\x03", "\x04", "\x05"), array('', '', '&', '<', '>'), $t)
        : $t;
@@ -1269,7 +1298,7 @@ function hl_tag($t)
 
   // -- Add required attributes.
 
-  static $requiredAttrAr = array('area'=>array('alt'=>'area'), 'bdo'=>array('dir'=>'ltr'), 'command'=>array('label'=>''), 'form'=>array('action'=>''), 'img'=>array('src'=>'', 'alt'=>'image'), 'map'=>array('name'=>''), 'optgroup'=>array('label'=>''), 'param'=>array('name'=>''), 'style'=>array('scoped'=>''), 'textarea'=>array('rows'=>'10', 'cols'=>'50'));
+  static $requiredAttrAr = array('area'=>array('alt'=>'area'), 'bdo'=>array('dir'=>'ltr'), 'command'=>array('label'=>''), 'form'=>array('action'=>''), 'img'=>array('src'=>'', 'alt'=>'image'), 'map'=>array('name'=>''), 'optgroup'=>array('label'=>''), 'param'=>array('name'=>''), 'textarea'=>array('rows'=>'10', 'cols'=>'50'));
   if (isset($requiredAttrAr[$ele])) {
     foreach ($requiredAttrAr[$ele] as $k=>$v) {
       if (!isset($filtAttrAr[$k])) {

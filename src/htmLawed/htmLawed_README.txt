@@ -1091,7 +1091,6 @@ A PHP Labware internal utility - https://bioinformatics.org/phplabware/internal_
   *  map - name
   *  optgroup - label
   *  param - name
-  *  style - scoped
   *  textarea - rows ('10'), cols ('50')
 
   Additionally, with '$config["xml:lang"]' set to '1' or '2', if the 'lang' but not the 'xml:lang' attribute is declared, then the latter is added too, with a value copied from that of 'lang'. This is for better standard-compliance. With '$config["xml:lang"]' set to '2', the 'lang' attribute is removed (XHTML specification).
